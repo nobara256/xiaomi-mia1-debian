@@ -1,0 +1,7 @@
+# Only the workflows on GitHub build in here
+/out/
+
+# Secrets: the Wi-Fi password, SSH host keys, and images that hold them
+mia1-config
+ssh_host_*
+*.img
