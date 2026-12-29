@@ -43,3 +43,23 @@ sudo apt remove mia1-kernel-7.3.10-1-devel1    # not possible for the default or
 
 Each patch and overlay says at its top what it does, why, and what it requires. **Read `overlays/battery.dtso` before you
 connect a battery:** its limits are for one kind of cell.
+
+## Bootloader
+
+The phone's own bootloader, unlocked, starts [lk2nd](https://github.com/msm8916-mainline/lk2nd), and lk2nd starts our kernel.
+**Actions → lk2nd-bootloader → Run workflow** builds lk2nd 23.1 with our patches. Why we need them, and how to add one:
+[lk2nd/README.md](lk2nd/README.md). The download has two images for the `boot_a` partition:
+
+| Image | What it does |
+|---|---|
+| `lk2nd-msm8953-23.1-nobara.img` | starts the kernel named in `/extlinux/extlinux.conf`. Use this one once `/boot` is written |
+| `lk2nd-msm8953-23.1-nobara-fastboot.img` | always stops in fastboot, and never starts a kernel |
+
+> [!WARNING]
+> Do not flash the normal image before `/boot` (`system_a`) has its files. Without them, lk2nd marks its own slot as
+> unbootable, and the phone's bootloader no longer starts it. EDL mode is then the way back: test that you can enter it
+> before you flash anything.
+
+This lk2nd switches off the phone's splash, because Linux does not know about it without a display, and RAM then gets very
+slow. With a display connected, set `LK2ND_STOP_SPLASH=0` in `scripts/build-lk2nd-bootloader.sh`: otherwise lk2nd's menu is not
+visible.

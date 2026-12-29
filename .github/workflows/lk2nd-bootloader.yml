@@ -1,0 +1,57 @@
+# Builds lk2nd for the Xiaomi Mi A1, in about 1 minute: the bootloader that the
+# phone's own unlocked bootloader starts, and that then starts our kernel. No
+# signature is needed.
+#
+# Download "lk2nd-bootloader" has two images for the boot_a or boot_b partition
+# (the normal one, and one that always stops in fastboot), what they were built
+# from, and checksums. Read "Bootloader" in README.md before you flash one. The normal
+# one also goes into the store, where the images workflow gets it.
+#
+# All the work is done by scripts/build-lk2nd-bootloader.sh. The release of lk2nd
+# and its options are set there.
+
+name: lk2nd-bootloader
+run-name: lk2nd bootloader
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write       # to put the image into the store
+
+jobs:
+  build:
+    name: Build the bootloader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      OUTPUT_DIR: out
+    steps:
+      - name: Get this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make gcc-arm-none-eabi \
+            device-tree-compiler libfdt-dev python3
+      - name: Download lk2nd, and apply our patches
+        run: scripts/build-lk2nd-bootloader.sh fetch
+      - name: Compile both images
+        run: scripts/build-lk2nd-bootloader.sh compile
+      - name: Check and package the result
+        run: scripts/build-lk2nd-bootloader.sh package
+      - name: Upload the result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lk2nd-bootloader
+          path: out/dist/
+          if-no-files-found: error
+          compression-level: 0
+      - name: Put the normal image into the store
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/build-lk2nd-bootloader.sh store
