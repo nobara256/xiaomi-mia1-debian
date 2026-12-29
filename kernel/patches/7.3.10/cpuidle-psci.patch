@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nobara256 <37484578+nobara256@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 17:27:31 +0530
+Subject: [PATCH] cpuidle: psci: domain: keep force-psci-domains, enable OSI only when used
+
+What it does:
+  Makes kernel.org's 7.3.10 change to cpuidle-psci-domain.c fit our kernel
+  source. That change: the kernel asks the firmware for "OSI", a mode for CPU
+  sleep states, only when it is supported. Before, it also made a call to
+  switch OSI off when it was not used.
+
+Why we need it:
+  Our source, msm8953-mainline, has the same lines inside a check of its own,
+  "if (!force_psci_domains)". So kernel.org's change does not fit, and the
+  update to 7.3.10 would stop. This patch makes the change inside that check,
+  and keeps the check.
+  On the Mi A1 these lines never run: msm8953.dtsi sets force-psci-domains.
+  So the patch is needed for the update, and changes nothing on the board.
+
+Requires:
+  - msm8953-mainline/linux at 9e921a3c1eeb (7.3.0), updated to 7.3.10
+  - to be applied instead of kernel.org's change to this one file. The build
+    script does that for all patches in kernel/patches/<stable version>/
+
+For another stable version: this folder is not used then. If that update stops
+at the same file, copy the patch to a folder with the new version's number, and
+compare it with kernel.org's change again.
+
+How to check:
+  The build says "Our fix: kernel/patches/7.3.10/cpuidle-psci.patch".
+---
+diff --git a/drivers/cpuidle/cpuidle-psci-domain.c b/drivers/cpuidle/cpuidle-psci-domain.c
+--- a/drivers/cpuidle/cpuidle-psci-domain.c
++++ b/drivers/cpuidle/cpuidle-psci-domain.c
+@@ -165,10 +165,12 @@ static int psci_cpuidle_domain_probe(struct platform_device *pdev)
+ 	force_psci_domains = of_property_read_bool(np, "force-psci-domains");
+ 
+ 	if (!force_psci_domains) {
+-		/* let's try to enable OSI. */
+-		ret = psci_set_osi_mode(use_osi);
+-		if (ret)
+-			goto remove_pd;
++		if (use_osi) {
++			/* let's try to enable OSI. */
++			ret = psci_set_osi_mode(true);
++			if (ret)
++				goto remove_pd;
++		}
+ 
+ 		pr_info("Initialized CPU PM domain topology using %s mode\n",
+ 			use_osi ? "OSI" : "PC");
