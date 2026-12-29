@@ -1,0 +1,26 @@
+#!/bin/sh
+# Runs after the package is unpacked: starts Bluetooth.
+set -e
+
+[ "$1" = configure ] || exit 0
+
+# $2 is the version that was installed before. Is it one of ours?
+case $2 in
+	*mia1*) update=yes ;;
+	*)      update= ;;              # none, or Debian's
+esac
+
+# Start Bluetooth at boot. Not after an update, so that it stays off if you turned it off.
+if [ -z "$update" ]; then
+	systemctl enable bluetooth.service
+fi
+
+# On a running board, use the new version now. An update cuts off connected devices.
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload
+	if [ -z "$update" ]; then
+		systemctl restart bluetooth.service
+	else
+		systemctl try-restart bluetooth.service
+	fi
+fi

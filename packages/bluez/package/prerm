@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs before the package is removed: stops Bluetooth. An update needs no stop, postinst
+# restarts it then.
+set -e
+
+[ "$1" = remove ] || exit 0
+
+if [ -d /run/systemd/system ]; then
+	systemctl stop bluetooth.service
+fi

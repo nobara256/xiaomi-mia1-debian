@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs after the package is removed. The pairings in /var/lib/bluetooth always stay.
+set -e
+
+case $1 in
+	remove)
+		# Let systemd notice that the service is gone. What "systemctl enable" made
+		# stays, for the case that the package is installed again.
+		if [ -d /run/systemd/system ]; then
+			systemctl daemon-reload
+		fi
+		;;
+	purge)
+		rm -f /etc/systemd/system/bluetooth.target.wants/bluetooth.service \
+			/etc/systemd/system/dbus-org.bluez.service
+		;;
+esac
