@@ -1,0 +1,9 @@
+# The kernel's options, which "mia1-boot add" gives to every new kernel. Kernels that
+# are in /boot/extlinux/extlinux.conf already keep theirs.
+#
+#   root=PARTLABEL=userdata   the partition named "userdata" is /
+#   rw rootwait               mount it writable, and wait until the eMMC is ready
+#   console=, earlycon=       kernel messages on the board's serial pads
+#   systemd.show_status=false no status lines of systemd there: they only repeat its
+#                             log, and slow the start down
+options="earlycon=msm_serial_dm,0x78af000 console=ttyMSM0,115200 systemd.show_status=false root=PARTLABEL=userdata rw rootwait"

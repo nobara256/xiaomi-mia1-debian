@@ -1,0 +1,4 @@
+# The Mi A1 has two boot slots, a and b. The stock bootloader counts the starts of a slot that never
+# reported success, and gives up on it after 7. Once the partition boot_a shows up, start
+# qbootctl.service, which marks the running slot as successful.
+SUBSYSTEM=="block", ENV{ID_PART_ENTRY_NAME}=="boot_a", TAG+="systemd", ENV{SYSTEMD_WANTS}+="qbootctl.service"

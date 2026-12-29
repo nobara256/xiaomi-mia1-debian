@@ -44,6 +44,26 @@ sudo apt remove mia1-kernel-7.3.10-1-devel1    # not possible for the default or
 Each patch and overlay says at its top what it does, why, and what it requires. **Read `overlays/battery.dtso` before you
 connect a battery:** its limits are for one kind of cell.
 
+## Root filesystem
+
+Minimal Debian 13 "trixie" with NetworkManager, SSH, Bluetooth and sound, without a desktop.
+
+| Files | What they are |
+|---|---|
+| `debian/packages-list` | the packages to install from Debian, and the ones to never install, such as those that we build ourselves |
+| `debian/rootfs/` | files that are copied to `/` as they are |
+| `packages/` | recipes for our own packages. How to add, build and install them: [packages/README.md](packages/README.md) |
+
+The firmware of Wi-Fi, Bluetooth and the modem is not in it. It is read from the board's own partitions when it
+starts.
+
+| Way in | User | Password |
+|---|---|---|
+| SSH, with the key that you add to the image | `debian` | none at first, the first login asks you to choose one. `sudo` needs none |
+| USB serial port, `/dev/ttyACM0` on the computer | `root` | **none: anyone who plugs the board into a computer gets a root shell** |
+
+The serial pads on the board show the kernel's messages, but have no login.
+
 ## Bootloader
 
 The phone's own bootloader, unlocked, starts [lk2nd](https://github.com/msm8916-mainline/lk2nd), and lk2nd starts our kernel.

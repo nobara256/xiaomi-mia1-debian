@@ -1,0 +1,81 @@
+# The packages from Debian in the root filesystem, one name per line.
+# The kernel and its modules come from the kernel workflow, the firmware blobs from the board itself.
+
+
+[install]
+
+# These, and what they need, on top of the minbase variant. Without recommends.
+
+# base
+systemd
+systemd-sysv
+udev
+dbus
+dbus-user-session
+kmod
+# lets users ping (ping_group_range): trixie's ping has no file capability
+linux-sysctl-defaults
+sudo
+tzdata
+ca-certificates
+bash-completion
+ncurses-bin
+procps
+psmisc
+less
+nano
+vim-tiny
+e2fsprogs
+fdisk
+# A/B slots: marks each good boot, tells msm-firmware-loader the slot
+qbootctl
+
+# network
+network-manager
+wpasupplicant
+wireless-regdb
+openssh-server
+systemd-timesyncd
+iproute2
+iputils-ping
+iw
+curl
+rsync
+qrtr-tools
+
+# tools
+btop
+htop
+tmux
+usbutils
+evtest
+gpiod
+# Python with a small part of its standard library. For all of it: python3
+python3-minimal
+
+# Bluetooth audio receiver. BlueZ and PipeWire are our own packages, see packages/.
+# What they need is installed with them. This one is only for the tool pactl.
+pulseaudio-utils
+
+
+[blocked]
+
+# The build never installs these from Debian, also if another package needs them: it stops
+# with an error instead.
+
+# We have our own packages of these, see packages/. The build stops if one of ours is not
+# in this list. The last three are parts of PipeWire that ours has inside.
+bluez
+pipewire
+pipewire-alsa
+pipewire-bin
+pipewire-pulse
+wireplumber
+libpipewire-0.3-0t64
+libpipewire-0.3-modules
+libspa-0.2-modules
+
+# Not wanted: hardware that the board does not have or use
+lm-sensors
+modemmanager
+rmtfs

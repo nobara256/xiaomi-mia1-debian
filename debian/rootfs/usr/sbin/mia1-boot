@@ -1,0 +1,198 @@
+#!/bin/sh
+#
+# Choose which kernel the board starts. Changes /boot/extlinux/extlinux.conf, which
+# the bootloader lk2nd reads.
+#
+# Usage: mia1-boot COMMAND
+#
+#   list                       Show the kernels in /boot.
+#   default NAME               Start this one from now on.
+#   add VERSION [--default]    Copy a kernel from /usr/lib/modules to /boot and add an
+#                              entry for it, with the options in /etc/default/mia1-boot.
+#                              The first kernel always becomes the default.
+#   remove NAME                Remove an entry and its files.
+#   check                      Is /boot ready for these commands?
+#
+# The mia1-kernel packages use "check", "add" and "remove" themselves.
+#
+# If the default entry is damaged, lk2nd starts nothing at all. So files are
+# complete before an entry names them, and the config file is replaced in one step.
+
+set -eu
+
+boot_dir=/boot
+config=$boot_dir/extlinux/extlinux.conf         # missing until the first "add"
+options_file=/etc/default/mia1-boot
+
+die() {
+	echo "mia1-boot: $*" >&2
+	exit 1
+}
+
+check_boot() {
+	[ "$(id -u)" = 0 ] || die "run this as root, with sudo"
+	mountpoint -q "$boot_dir" || die "$boot_dir is not mounted, see /etc/fstab"
+	[ -r "$options_file" ] || die "$options_file is missing"
+}
+
+print_config() {
+	[ ! -e "$config" ] || cat "$config"
+}
+
+# Print the names of all entries, one per line.
+names() {
+	print_config | awk 'tolower($1) == "label" { print $2 }'
+}
+
+has_entry() {
+	names | grep -qxF -- "$1"
+}
+
+# Print the name of the entry that lk2nd starts: the default, or the first one if
+# that does not exist. Prints nothing if there is no entry.
+default_name() {
+	print_config | awk '
+		tolower($1) == "default" { wanted = $2 }
+		tolower($1) == "label"   { if (first == "") first = $2; found[$2] = 1 }
+		END                      { print (wanted in found) ? wanted : first }
+	'
+}
+
+# Print the value of a line in an entry, such as "linux", "fdt" or "append".
+# Usage: value_of NAME KEY
+value_of() {
+	print_config | awk -v name="$1" -v key="$2" '
+		tolower($1) == "label" { inside = ($2 == name); next }
+		inside && tolower($1) == key { sub(/^[ \t]*[^ \t]+[ \t]+/, ""); print; inside = 0 }
+	'
+}
+
+# Stop if a file of an entry is missing or empty.
+check_entry() {
+	for key in linux fdt; do
+		file=$(value_of "$1" "$key")
+		[ -n "$file" ] || die "the entry $1 has no line \"$key\""
+		[ -s "$boot_dir/$file" ] || die "the entry $1 needs $boot_dir$file, which is missing"
+	done
+}
+
+# Replace the config file with the text from the input, in one step.
+replace_config() {
+	mkdir -p "$(dirname "$config")"
+	cat > "$config.new"
+	[ -s "$config.new" ] || die "could not write $config.new"
+	sync "$config.new"
+	mv "$config.new" "$config"
+	sync -f "$boot_dir"
+}
+
+# Copy a file to /boot, so that it is either complete or not there.
+# Usage: copy_file FROM TO
+copy_file() {
+	if ! cp "$1" "$2.new" || ! cmp -s "$1" "$2.new"; then
+		rm -f "$2.new"
+		die "could not copy $1 to $boot_dir, is it full?"
+	fi
+	sync "$2.new"
+	mv "$2.new" "$2"
+}
+
+list() {
+	default=$(default_name)
+	for name in $(names); do
+		note=
+		[ "$name" != "$default" ] || note="  (default)"
+		case $(value_of "$name" linux) in
+			*"/vmlinuz-$(uname -r)") note="$note  (running)" ;;
+		esac
+		echo "$name$note"
+	done
+}
+
+set_default() {
+	has_entry "$1" || die "there is no entry $1, see: mia1-boot list"
+	check_entry "$1"
+	{
+		echo "default $1"
+		print_config | awk 'tolower($1) != "default"'
+	} | replace_config
+	echo "The board now starts $1."
+}
+
+add() {
+	version=$1
+	modules_dir=/usr/lib/modules/$version
+
+	for file in vmlinuz board.dtb; do
+		[ -s "$modules_dir/$file" ] || die "$modules_dir/$file is missing"
+	done
+	options=
+	# shellcheck source=/dev/null
+	. "$options_file"
+	[ -n "$options" ] || die "$options_file has no options"
+	old_default=$(default_name)
+
+	copy_file "$modules_dir/vmlinuz" "$boot_dir/vmlinuz-$version"
+	copy_file "$modules_dir/board.dtb" "$boot_dir/dtb-$version"
+
+	if ! has_entry "$version"; then
+		{
+			print_config
+			echo
+			echo "label $version"
+			echo "    linux /vmlinuz-$version"
+			echo "    fdt /dtb-$version"
+			echo "    append $options"
+		} | replace_config
+	fi
+	check_entry "$version"
+
+	if [ "${2:-}" = --default ] || [ -z "$old_default" ]; then
+		set_default "$version"
+	else
+		echo "Added $version. To start it: mia1-boot default $version"
+	fi
+}
+
+remove() {
+	name=$1
+
+	# Already removed by hand
+	has_entry "$name" || return 0
+
+	[ "$name" != "$(default_name)" ] ||
+		die "$name is the default. Choose another one first: mia1-boot default NAME"
+	files="$(value_of "$name" linux) $(value_of "$name" fdt)"
+	case $files in
+		*"/vmlinuz-$(uname -r) "*) die "$name is running. Start another kernel first" ;;
+	esac
+
+	awk -v name="$name" '
+		tolower($1) == "label"   { skip = ($2 == name) }
+		tolower($1) == "default" { print; next }
+		!skip
+	' "$config" | replace_config
+
+	# Another entry may use the same files.
+	for file in $files; do
+		awk '{ print $2 }' "$config" | grep -qxF -- "$file" || rm -f "$boot_dir/$file"
+	done
+	echo "Removed $name."
+}
+
+case ${1:-} in
+	list) ;;
+	check) ;;
+	default | remove) [ $# = 2 ] || die "usage: mia1-boot $1 NAME" ;;
+	add) [ $# = 2 ] || [ "$#-${3:-}" = 3---default ] || die "usage: mia1-boot add VERSION [--default]" ;;
+	*) die "usage: mia1-boot list | default NAME | add VERSION [--default] | remove NAME | check" ;;
+esac
+
+check_boot
+case $1 in
+	list)    list ;;
+	check)   ;;
+	default) set_default "$2" ;;
+	add)     add "$2" "${3:-}" ;;
+	remove)  remove "$2" ;;
+esac
