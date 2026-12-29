@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs after the package is unpacked: copies the kernel to /boot, where the
+# bootloader finds it.
+set -e
+
+[ "$1" = configure ] || exit 0
+
+# A release becomes the default. A test kernel does not, and neither does a kernel
+# that was installed already.
+default=@DEFAULT@
+[ -z "$2" ] || default=
+
+mia1-boot add @KERNEL_VERSION@ $default

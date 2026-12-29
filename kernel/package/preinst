@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs before the package is unpacked. Stops here if the kernel could not be added to
+# /boot, so that nothing is left half done.
+set -e
+
+if ! command -v mia1-boot > /dev/null; then
+	echo "This kernel needs /usr/sbin/mia1-boot, from debian/rootfs/ in our repository." >&2
+	exit 1
+fi
+mia1-boot check

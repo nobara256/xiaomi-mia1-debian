@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs before the package is removed. Stops if this kernel is the default or is
+# running.
+set -e
+
+[ "$1" = remove ] || exit 0
+
+mia1-boot remove @KERNEL_VERSION@
