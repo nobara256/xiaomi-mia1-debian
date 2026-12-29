@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * What it does:
+ *   Turns on the sound card, for the headphone jack and the three microphones:
+ *   two on the boards, one in a headset. The speaker stays off.
+ *
+ * Why we need it:
+ *   msm8953-xiaomi-mia1-nobara.dts turns the sound card off. The kernel's own
+ *   device tree also has two gaps, which this fills:
+ *
+ *   - It does not connect the codec to the headphone amplifier (GPIO 141), so the
+ *     amplifier would never be switched on.
+ *   - A headset's microphone puts a tone of about 7.8 kHz into all microphones.
+ *
+ * Requires:
+ *   - msm8953-xiaomi-mia1-nobara.dts
+ *   - the phone's sub-board, connected to the main board: the jack is on it
+ *   - the firmware of the audio processor (ADSP), from the board's own partitions
+ *   - the sound profile in debian/rootfs/usr/share/alsa/ucm2, for PipeWire
+ *   - for 24-bit sound: kernel/patches/24-bit-audio.patch
+ *
+ * Known problem: the ADSP can stop playing after minutes to hours, more often
+ * while the CPUs run at 652.8 MHz (msm8953-mainline/linux#269). Not seen on our
+ * board so far.
+ *
+ * Tested on a Mi A1: headphones and all three microphones.
+ *
+ * How to check, on the board:
+ *   cat /proc/asound/cards                        lists xiaomi-tissot
+ *
+ * Delete this file to leave the sound off.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&sound_card {
+	status = "okay";
+
+	/*
+	 * The kernel's own list, and the last two lines are new: they connect the
+	 * codec's headphone outputs to the amplifier. Without them the kernel never
+	 * switches the amplifier on. Xiaomi's kernel does the same ("Ext Spk Switch").
+	 */
+	audio-routing =
+		"AMIC1", "MIC BIAS External1",
+		"AMIC2", "MIC BIAS Internal2",
+		"AMIC3", "MIC BIAS External1",
+		"MM_DL1", "MultiMedia1 Playback",
+		"MM_DL3", "MultiMedia3 Playback",
+		"MM_DL4", "MultiMedia4 Playback",
+		"MultiMedia2 Capture", "MM_UL2",
+		"Headphones Amp INL", "HPH_L",
+		"Headphones Amp INR", "HPH_R";
+
+	/*
+	 * The speaker's link. Its amplifier (max98927) is off in our device tree, and
+	 * with the link still on, the whole sound card would wait for it forever.
+	 */
+	quinary-mi2s-dai-link {
+		status = "disabled";
+	};
+};
+
+/*
+ * For the microphone of a headset. When its supply (2) starts, the driver writes
+ * this setting to supply 1 by mistake, which feeds the other two microphones and
+ * does have a capacitor (qcom,micbias1-ext-cap). Without this line, a tone of
+ * about 7.8 kHz appears in all of them.
+ */
+&wcd_codec {
+	qcom,micbias2-ext-cap;
+};

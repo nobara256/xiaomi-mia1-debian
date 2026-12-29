@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * What it does:
+ *   Sets the charging limits for one Samsung INR21700-50S cell (5000 mAh):
+ *
+ *     4.10 V   below its limit of 4.20 V, so it ages more slowly
+ *     500 mA   a gentle 0.1 C, and what a computer's USB port gives
+ *
+ * Why we need it:
+ *   The kernel's device tree describes the phone's own battery, which is charged
+ *   to 4.40 V with 1 A. The charger driver sets that at every start and switches
+ *   charging on. Common 18650 and 21700 cells allow only 4.20 V: 4.40 V would
+ *   overcharge them, which is a fire risk.
+ *
+ * WARNING: never start a device tree without this overlay while such a cell is
+ * connected.
+ *
+ * Requires:
+ *   - msm8953-xiaomi-mia1-nobara.dts
+ *   - the kernel's charger driver, CONFIG_CHARGER_QCOM_SMBCHG
+ *   - a protection board and a fuse at the cell. The limits work only while Linux
+ *     runs. Before that, the charger uses what the boot firmware or its own
+ *     defaults set, which is not known
+ *   For another battery, change all three values.
+ *
+ * Tested on a Mi A1: both limits read back from the charger's registers. Not
+ * tested: whether it stops charging when the cell is full. That uses the fuel
+ * gauge, which is off in our device tree.
+ *
+ * How to check, on the board:
+ *   od -An -tx1 /proc/device-tree/battery/voltage-max-design-microvolt
+ *                                                 says 00 3e 8f a0 (4100000)
+ *   cat /sys/class/power_supply/qcom-smbchg-usb/constant_charge_current_max
+ *                                                 says 500000
+ */
+
+/dts-v1/;
+/plugin/;
+
+&battery {
+	charge-full-design-microamp-hours = <5000000>;
+	constant-charge-current-max-microamp = <500000>;
+	voltage-max-design-microvolt = <4100000>;
+};

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * What it does:
+ *   The white notification LED blinks like a heartbeat while the kernel runs:
+ *   twice in a row, about once a second, and faster under load.
+ *
+ * Why we need it:
+ *   The bare board has no screen. This shows that it is alive.
+ *
+ * Requires:
+ *   - msm8953-xiaomi-mia1-nobara.dts
+ *   - CONFIG_LEDS_AW2013 and CONFIG_LEDS_TRIGGER_HEARTBEAT in the kernel. The
+ *     LED's driver is a module: the blinking starts when the system loads it,
+ *     not at the first moment of the boot
+ *
+ * Tested on a Mi A1.
+ *
+ * How to check, on the board:
+ *   cat /sys/class/leds/white:indicator/trigger   has [heartbeat] in brackets
+ *
+ * To stop it while the board runs, as root:
+ *   echo none > /sys/class/leds/white:indicator/trigger
+ * Delete this file to leave the LED off.
+ */
+
+/dts-v1/;
+/plugin/;
+
+/* The board's device tree gives this LED no label, so we name it by its path. */
+&aw2013_led {
+	led@0 {
+		linux,default-trigger = "heartbeat";
+	};
+};

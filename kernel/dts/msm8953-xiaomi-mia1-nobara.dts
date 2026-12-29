@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * What it does:
+ *   Describes our Xiaomi Mi A1: a bare main board, without a screen, touch and
+ *   speaker. It is the kernel's own device tree for this phone ("tissot"), with
+ *   everything turned off that needs one of the missing parts.
+ *
+ * Why we need it:
+ *   Drivers for missing parts wait, fail or keep clocks on for nothing. And
+ *   without the change to "usb3" at the end, the board restarts when a computer
+ *   is connected.
+ *
+ * Requires:
+ *   - msm8953-mainline/linux at 9e921a3c1eeb (7.3.0), plain or as 7.3.10. It
+ *     has msm8953-xiaomi-tissot.dts
+ *   - overlays/battery.dtso, if a battery is connected. Without it, the charger
+ *     charges to the 4.40 V of the phone's own battery
+ *
+ * The build merges all files in overlays/ into this device tree. To use one of
+ * the parts below again, delete its lines here, or add an overlay that sets its
+ * status to "okay", as overlays/headphones.dtso does for the sound card.
+ */
+
+#include "msm8953-xiaomi-tissot.dts"
+
+/ {
+	model = "Xiaomi Mi A1 (bare board)";
+
+	/*
+	 * The picture that the bootloader leaves in memory. Without a screen
+	 * there is nothing to show it on, and it keeps the display's clocks on.
+	 */
+	chosen {
+		/delete-node/ framebuffer@90001000;
+	};
+};
+
+/* No screen: the display, its backlight and power, and the GPU */
+&mdss {
+	status = "disabled";
+};
+
+&pmi8950_wled {
+	status = "disabled";
+};
+
+&lab {
+	status = "disabled";
+};
+
+&ibb {
+	status = "disabled";
+};
+
+&gpu {
+	status = "disabled";
+};
+
+/* No touch screen: this bus has only the touch controllers on it */
+&i2c_3 {
+	status = "disabled";
+};
+
+/* The sound card is off here. overlays/headphones.dtso turns it on again */
+&sound_card {
+	status = "disabled";
+};
+
+/* No speaker: this is its amplifier */
+&max98927_codec {
+	status = "disabled";
+};
+
+/*
+ * The battery's fuel gauge: reading it can hang forever (msm8953-mainline/linux#271).
+ * So Linux does not know how full a battery is.
+ * The charger stays on: it powers the board from USB, and the USB controller
+ * learns from it whether a cable is plugged in (the "ports" link of "usb3").
+ */
+&pmi8950_fg {
+	status = "disabled";
+};
+
+/*
+ * When a computer resets the USB device to enumerate it, the kernel asks for at
+ * most 100 mA (composite_reset, as the USB battery charging spec wants). With
+ * usb-psy-name, the USB controller passes that limit on to the charger. A board
+ * without a battery then loses power and restarts. Seen on 2026-12-25: with the
+ * property, the board restarted right after USB was switched on; without it, it
+ * stays up. postmarketOS issue 4139 is the same.
+ * Without the property, the controller leaves the charger's input current alone.
+ */
+&usb3 {
+	/delete-property/ usb-psy-name;
+};

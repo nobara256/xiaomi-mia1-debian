@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * What it does:
+ *   Linux leaves two clocks of the CPU cluster's bus alone. They stay as the
+ *   bootloader left them: on.
+ *
+ * Why we need it:
+ *   No driver in the kernel uses these clocks, so at the end of the boot it
+ *   switches them off ("clk: Disabling unused clocks"). RAM then ran at
+ *   24-120 MB/s instead of 3-4 GB/s in some starts, and with this overlay it
+ *   stayed fast.
+ *   Later we found what sets the slowdown off: the picture that the stock
+ *   bootloader leaves running. Our lk2nd stops it now. Whether this overlay is
+ *   still needed with that lk2nd is not tested. We keep it to be safe.
+ *
+ * Requires:
+ *   - msm8953-xiaomi-mia1-nobara.dts
+ *   - lk2nd with lk2nd/patches/stop-splash.patch. This overlay alone does not
+ *     prevent every slow start
+ *
+ * Tested on a Mi A1, together with that lk2nd: 15 of 15 starts were fast.
+ *
+ * How to check, on the board (normal is 2 GB/s or more):
+ *   dd if=/dev/zero of=/dev/null bs=4M count=64
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/qcom,gcc-msm8953.h>
+
+&gcc {
+	protected-clocks = <GCC_APSS_AHB_CLK>, <GCC_APSS_AXI_CLK>;
+};
