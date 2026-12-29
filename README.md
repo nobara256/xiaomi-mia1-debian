@@ -44,6 +44,23 @@ sudo apt remove mia1-kernel-7.3.10-1-devel1    # not possible for the default or
 Each patch and overlay says at its top what it does, why, and what it requires. **Read `overlays/battery.dtso` before you
 connect a battery:** its limits are for one kind of cell.
 
+## Images
+
+**Actions → images → Run workflow** installs Debian, our kernel and our own packages, and makes the images to flash:
+
+| Image | Partition | Contents |
+|---|---|---|
+| `boot.img` | `boot_a` | the bootloader lk2nd |
+| `system.img` | `system_a` | `/boot`: kernel, device tree, `extlinux.conf` |
+| `userdata.img` | `userdata` | `/`: Debian and the kernel's modules. Grows to the whole partition on the first start |
+
+The images are the download `images`. The download `rootfs` has `rootfs.tar.gz`, with the same files as `userdata.img`, and
+lists of the packages and services. `scripts/build-images.sh` does the work.
+
+Before the first time, run the workflows `packages`, `kernel` and `lk2nd-bootloader`. They put their results into the
+store, the release `packages` of this repository, and the images are made from there. For a test kernel, give the number of its
+run in the field `kernel_run`.
+
 ## Root filesystem
 
 Minimal Debian 13 "trixie" with NetworkManager, SSH, Bluetooth and sound, without a desktop.

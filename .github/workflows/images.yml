@@ -1,0 +1,81 @@
+# Builds the three images to flash, with Debian, our kernel and our own packages:
+#
+#   boot.img       lk2nd                      for the partition boot_a
+#   system.img     kernel and device tree     for the partition system_a
+#   userdata.img   Debian                     for the partition userdata
+#
+# Everything of ours comes from the store. So run these workflows first, once and
+# after changes: packages, kernel, lk2nd-bootloader.
+#
+# There are two downloads, both with checksums:
+#
+#   images   the three images
+#   rootfs   rootfs.tar.gz, with the same files as userdata.img, and lists of its
+#            packages and services
+#
+# They have no settings of yours. scripts/prepare-images.sh, which you run on your
+# computer, downloads the images and adds them.
+#
+# All the work is done by scripts/build-images.sh.
+
+name: images
+run-name: Images ${{ inputs.kernel_run && format('with the kernel of run {0}', inputs.kernel_run) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run:
+        description: "For a test kernel: the number in the address of a run of the kernel workflow. Empty: the newest release"
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+  actions: read         # to download a test kernel
+
+jobs:
+  build:
+    name: Build the images
+    # A native arm64 machine, so the packages' install scripts run without QEMU.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    container:
+      image: debian:trixie
+      # To mount /proc, /sys and /dev in the new system for the install scripts.
+      options: --privileged
+    env:
+      KERNEL_RUN: ${{ inputs.kernel_run }}
+      OUTPUT_DIR: out
+    steps:
+      - name: Get this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends mmdebstrap pigz tar ca-certificates gh e2fsprogs
+      - name: Download the kernel, lk2nd and our packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/build-images.sh download
+      - name: Install Debian, the kernel and our packages
+        run: scripts/build-images.sh build
+      - name: Make the images
+        run: scripts/build-images.sh images
+      - name: Check the images
+        run: scripts/build-images.sh verify
+      - name: Upload the images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: out/dist/images/
+          if-no-files-found: error
+      - name: Upload the root filesystem
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rootfs
+          path: out/dist/rootfs/
+          if-no-files-found: error
+          compression-level: 0        # rootfs.tar.gz is compressed already
