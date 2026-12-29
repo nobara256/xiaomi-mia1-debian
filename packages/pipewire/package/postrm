@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs after the package is removed.
+set -e
+
+# What "systemctl enable" made stays after a normal removal, for the case that a PipeWire is
+# installed again. "apt purge" deletes it, but not for the parts that are Debian's now.
+[ "$1" = purge ] || exit 0
+
+units=/etc/systemd/user
+rm -f "$units/default.target.wants/pipewire.service" \
+	"$units/sockets.target.wants/pipewire.socket"
+if [ ! -e /usr/lib/systemd/user/pipewire-pulse.service ]; then
+	rm -f "$units/default.target.wants/pipewire-pulse.service" \
+		"$units/sockets.target.wants/pipewire-pulse.socket"
+fi
+if [ ! -e /usr/lib/systemd/user/wireplumber.service ]; then
+	rm -f "$units/pipewire.service.wants/wireplumber.service" \
+		"$units/pipewire-session-manager.service"
+fi

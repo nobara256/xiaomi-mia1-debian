@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs after the package is unpacked: turns on sound for all users.
+set -e
+
+[ "$1" = configure ] || exit 0
+
+# $2 is the version that was installed before. Is it one of ours?
+case $2 in
+	*mia1*) update=yes ;;
+	*)      update= ;;              # none, or Debian's
+esac
+
+# Create the group pipewire: its members get realtime priority.
+systemd-sysusers pipewire.conf
+
+# Start sound with each user's session. Not after an update, so that it stays off if you
+# turned it off.
+if [ -z "$update" ]; then
+	systemctl --global enable \
+		pipewire.socket pipewire.service \
+		pipewire-pulse.socket pipewire-pulse.service \
+		wireplumber.service
+fi
+
+if [ -d /run/systemd/system ]; then
+	echo "To use the new PipeWire now, run this as your user:"
+	echo "  systemctl --user daemon-reload"
+	echo "  systemctl --user restart pipewire pipewire-pulse wireplumber"
+fi

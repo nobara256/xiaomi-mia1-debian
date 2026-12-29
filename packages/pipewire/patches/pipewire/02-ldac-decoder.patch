@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nobara256 <37484578+nobara256@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 20:27:30 +0530
+Subject: [PATCH] bluez5: ldac: work with Sony's library that can also decode
+
+What it does:
+  Two small changes for the LDAC library that has encoder and decoder in one:
+
+  - ldac_ABR_get_handle() takes the path of a library now. NULL means: use the
+    one that is linked in.
+  - Releases the decoder too when a connection ends.
+
+Why we need it:
+  To receive LDAC, for example from Samsung phones, which have no aptX HD.
+  Debian's library can only send it. Without the first change, PipeWire does
+  not compile with the other library. Without the second one, every connection
+  with LDAC would lose some memory.
+
+Requires:
+  - PipeWire 1.6.12 (commit d3069f761fe7)
+  - https://github.com/open-vela/external_libldac at 6e0474c95410, linked into
+    PipeWire's LDAC file as one static library
+  - the build options bluez5-codec-ldac and bluez5-codec-ldac-dec
+  Does not work with Debian's LDAC library, whose function takes no path.
+
+Tested on a Mi A1: music over LDAC from a Galaxy S23, 48 kHz and 24 bits.
+---
+diff --git a/spa/plugins/bluez5/a2dp-codec-ldac.c b/spa/plugins/bluez5/a2dp-codec-ldac.c
+index c807332..9a403a5 100644
+--- a/spa/plugins/bluez5/a2dp-codec-ldac.c
++++ b/spa/plugins/bluez5/a2dp-codec-ldac.c
+@@ -471,7 +471,7 @@ static void *codec_init(const struct media_codec *codec, uint32_t flags,
+ #endif
+ 
+ #ifdef ENABLE_LDAC_ABR
+-	this->ldac_abr = ldac_ABR_get_handle();
++	this->ldac_abr = ldac_ABR_get_handle(NULL);
+ 	if (this->ldac_abr == NULL)
+ 		goto error_errno;
+ #endif
+@@ -559,6 +559,10 @@ error_errno:
+ error:
+ 	if (this && this->ldac)
+ 		ldacBT_free_handle(this->ldac);
++#ifdef ENABLE_LDAC_DEC
++	if (this && this->ldac_dec)
++		ldacBT_free_handle(this->ldac_dec);
++#endif
+ #ifdef ENABLE_LDAC_ABR
+ 	if (this && this->ldac_abr)
+ 		ldac_ABR_free_handle(this->ldac_abr);
+@@ -573,6 +577,10 @@ static void codec_deinit(void *data)
+ 	struct impl *this = data;
+ 	if (this->ldac)
+ 		ldacBT_free_handle(this->ldac);
++#ifdef ENABLE_LDAC_DEC
++	if (this->ldac_dec)
++		ldacBT_free_handle(this->ldac_dec);
++#endif
+ #ifdef ENABLE_LDAC_ABR
+ 	if (this->ldac_abr)
+ 		ldac_ABR_free_handle(this->ldac_abr);
