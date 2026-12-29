@@ -100,7 +100,7 @@ package() {
 		echo
 		echo "| Our packages | Version |"
 		echo "|---|---|"
-		awk '$1 ~ /^mia1-kernel-/ || $2 ~ /mia1/ { print "| " $1 " | " $2 " |" }' "$rootfs_dir/rootfs.packages"
+		awk '$1 ~ /^mia1-kernel-/ || $2 ~ /-nobara/ { print "| " $1 " | " $2 " |" }' "$rootfs_dir/rootfs.packages"
 	} > "$notes_file"
 	cat "$notes_file"
 }

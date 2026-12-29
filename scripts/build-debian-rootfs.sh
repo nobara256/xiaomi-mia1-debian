@@ -90,6 +90,9 @@ boot_partition=system_a
 # Tells apt which packages not to take from Debian. Only there during the build.
 apt_block_file=/etc/apt/preferences.d/blocked-by-build
 
+# The same for our own packages only. This one stays on the board.
+apt_keep_ours_file=/etc/apt/preferences.d/keep-our-packages
+
 enabled_units=(
 	# Device files of ours: Wi-Fi and Bluetooth firmware, USB network and serial
 	msm-firmware-loader.service
@@ -349,11 +352,36 @@ read_package_list() {
 		awk -v section="[$1]" '/^\[/ { found = ($0 == section); next } found'
 }
 
-# Print the rules for apt: never install the blocked packages from Debian. Our own files
+# Print the rules for apt: never install the blocked packages from Debian. The * is for
+# its backports, whose origin is "Debian Backports". Our own files
 # are not from there, so they are allowed.
 print_apt_block() {
 	echo "Package: $(read_package_list blocked | paste -sd ' ')"
-	echo "Pin: release o=Debian"
+	echo "Pin: release o=Debian*"
+	echo "Pin-Priority: -1"
+}
+
+# Print the names of our installed packages, and of Debian's that they replace.
+list_names_to_keep() {
+	local package
+
+	for package in $(list_our_packages); do
+		echo "$package"
+		in_rootfs dpkg-query --show --showformat='${Replaces}' "$package" | tr -s ', ' '\n'
+		echo
+	done | sed '/^$/d' | sort --unique
+}
+
+# Print the rules for apt on the board. Debian's packages could not update ours anyway,
+# because of their version. This also stops apt from removing ours, to install a package
+# that insists on Debian's.
+print_apt_keep_ours() {
+	echo "# Never install Debian's versions of these packages: we have our own."
+	echo "# To go back to Debian's, delete this file. See packages/README.md in"
+	echo "# https://github.com/nobara256/xiaomi-mia1-debian"
+	echo
+	echo "Package: $(list_names_to_keep | paste -sd ' ')"
+	echo "Pin: release o=Debian*"
 	echo "Pin-Priority: -1"
 }
 
@@ -602,6 +630,8 @@ clean_up() {
 
 	in_rootfs apt-get clean
 	rm -f "$rootfs_dir$apt_block_file"
+	print_apt_keep_ours > "$rootfs_dir$apt_keep_ours_file"
+	chmod 644 "$rootfs_dir$apt_keep_ours_file"
 	rm -rf \
 		"$rootfs_dir"/var/lib/apt/lists/* \
 		"$rootfs_dir"/var/log/apt/* \
@@ -666,8 +696,8 @@ check_our_packages() {
 	local package
 
 	for package in $(list_our_packages); do
-		# Debian has packages with the same names. Ours have "mia1" in the version.
-		if ! in_rootfs dpkg --status "$package" 2> /dev/null | grep --quiet '^Version: .*mia1'; then
+		# Debian has packages with the same names. Ours have "-nobara" in the version.
+		if ! in_rootfs dpkg --status "$package" 2> /dev/null | grep --quiet '^Version: .*-nobara'; then
 			problem "missing package of ours: $package"
 		fi
 	done
@@ -678,16 +708,21 @@ check_blocked_packages() {
 	local version
 
 	for package in $(read_package_list blocked); do
-		# Empty if it is not installed. Ours are fine, they have "mia1" in the version.
+		# Empty if it is not installed. Ours are fine, they have "-nobara" in the version.
 		version=$(in_rootfs dpkg-query --show --showformat='${Version}' "$package" 2> /dev/null) || true
-		if [ -n "$version" ] && [[ $version != *mia1* ]]; then
+		if [ -n "$version" ] && [[ $version != *-nobara* ]]; then
 			problem "blocked package: $package $version"
 		fi
 	done
 
 	if [ -e "$rootfs_dir$apt_block_file" ]; then
-		problem "apt still blocks packages: $apt_block_file"
+		problem "the block of the build is still there: $apt_block_file"
 	fi
+	for package in $(list_names_to_keep); do
+		if ! grep --quiet "^Package: .*\<$package\>" "$rootfs_dir$apt_keep_ours_file"; then
+			problem "apt could install Debian's $package"
+		fi
+	done
 }
 
 check_units() {

@@ -39,8 +39,8 @@ trap 'echo "ERROR: line $LINENO failed: $BASH_COMMAND" >&2' ERR
 # packages whose version is not in the store yet.
 PACKAGES=${PACKAGES:-}
 
-# For a test build: a number. 1 makes 1.6.12-2mia1~devel1 out of 1.6.12-2mia1. Debian
-# sorts that before 1.6.12-2mia1, so the release is an update to it. Test builds do not go
+# For a test build: a number. 1 makes 1.6.12-2-nobara~devel1 out of 1.6.12-2-nobara. Debian
+# sorts that before 1.6.12-2-nobara, so the release is an update to it. Test builds do not go
 # into the store. Empty for a release.
 DEVEL=${DEVEL:-}
 
@@ -53,8 +53,13 @@ OUTPUT_DIR=${OUTPUT_DIR:-$HOME/msm8953-debian-tissot/build/packages}
 # ------------------------------------------------------------------------------
 
 # Our packages have the same names as Debian's, so they are updates to those. This is at
-# the end of their versions, such as 1.6.12-1mia1, and shows which ones are ours.
-version_mark=mia1
+# the end of their versions, such as 1.6.12-1-nobara, and shows which ones are ours.
+version_mark=-nobara
+
+# This is in front of their versions. Debian compares it first, so ours always count as
+# newer, whatever version Debian releases. Never lower it: apt would refuse the update.
+# It is not in the file names, as in all Debian packages.
+version_epoch=9:
 
 architecture=arm64
 maintainer="nobara256 <37484578+nobara256@users.noreply.github.com>"
@@ -67,7 +72,7 @@ output_dir=$(realpath --canonicalize-missing "$OUTPUT_DIR")
 results_dir=$output_dir/dist                # the finished packages
 
 # A recipe that uses one of these names for itself stops with an error.
-readonly version_mark architecture maintainer homepage
+readonly version_mark version_epoch architecture maintainer homepage
 readonly repo_dir recipes_dir output_dir results_dir
 
 
@@ -116,7 +121,7 @@ load_recipe() {
 		die "packages/$1/BUILD: description, sources and licenses must be set"
 	fi
 	project_version=${version%-*}
-	version+=$version_mark${DEVEL:+~devel$DEVEL}
+	version=$version_epoch$version$version_mark${DEVEL:+~devel$DEVEL}
 }
 
 # Stop if a program does not report the version that it should have. For check().
@@ -133,12 +138,12 @@ check_version() {
 	fi
 }
 
-# Print the file name of a package, such as pipewire_1.6.12-1mia1_arm64.deb
+# Print the file name of a package, such as pipewire_1.6.12-1-nobara_arm64.deb
 # Usage: package_file NAME
 package_file() {
 	(
 		load_recipe "$1"
-		echo "${1}_${version}_$architecture.deb"
+		echo "${1}_${version#"$version_epoch"}_$architecture.deb"
 	)
 }
 

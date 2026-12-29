@@ -2,7 +2,7 @@
 # Newer than Debian's bluez (5.82 in Debian 13), with the same name.
 
 version=5.88-1
-description="Bluetooth service and tools, for the Xiaomi Mi A1"
+description="Bluetooth service and tools"
 
 sources=(
 	"bluez https://git.kernel.org/pub/scm/bluetooth/bluez.git 34b6f8e0e998728ce9e8e64e280d9d390c511804"

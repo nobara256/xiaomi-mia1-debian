@@ -10,26 +10,30 @@ check_package() {
 	local file_name
 	local expected
 	local version
+	local package
 	local wrong
 
 	file_name=$(basename "$file")
 
 	# The name must agree with what Debian reads inside the package.
-	# shellcheck disable=SC2016
-	expected=$(dpkg-deb --show --showformat='${Package}_${Version}_${Architecture}.deb' "$file")
+	package=$(dpkg-deb --field "$file" Package)
+	version=$(dpkg-deb --field "$file" Version)
+	dpkg --validate-version "$version"
+	expected=${package}_${version#*:}_$(dpkg-deb --field "$file" Architecture).deb
 	if [ "$file_name" != "$expected" ]; then
 		die "the package $file_name should be called $expected"
 	fi
-	# A version of ours: 1.6.12-1mia1, or 1.6.12-1mia1~devel1 for a test build. The kernel
+	# A version of ours: 1.6.12-1-nobara, or 1.6.12-1-nobara~devel1 for a test build. The kernel
 	# has "mia1" in its name instead.
-	if [[ ! $file_name =~ ^[a-z0-9][a-z0-9.+-]+_([0-9][A-Za-z0-9.+]*-[1-9][0-9]*(mia1)?(~devel[1-9][0-9]*)?)_arm64\.deb$ ]]; then
-		die "bad package name: $file_name, it must look like NAME_1.2.3-1mia1_arm64.deb"
+	if [[ ! $file_name =~ ^[a-z0-9][a-z0-9.+-]+_[0-9][A-Za-z0-9.+]*-[1-9][0-9]*(-nobara)?(~devel[1-9][0-9]*)?_arm64\.deb$ ]]; then
+		die "bad package name: $file_name, it must look like NAME_1.2.3-1-nobara_arm64.deb"
 	fi
-	version=${BASH_REMATCH[1]}
-	if [[ $file_name != mia1-kernel-* && $version != *mia1* ]]; then
-		die "$file_name has no \"mia1\" in its version, so it looks like Debian's"
+	if [[ $package != mia1-kernel-* && $version != *-nobara* ]]; then
+		die "$file_name has no \"-nobara\" in its version, so it looks like Debian's"
 	fi
-	dpkg --validate-version "$version"
+	if [[ $package != mia1-kernel-* && $version != 9:* ]]; then
+		die "$file_name has version $version, without \"9:\" in front, so Debian's could replace it"
+	fi
 
 	# "arm64" must be true for every program, library and kernel module.
 	wrong=$(find "$directory" -type f -print0 |

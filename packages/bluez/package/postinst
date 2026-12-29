@@ -6,7 +6,7 @@ set -e
 
 # $2 is the version that was installed before. Is it one of ours?
 case $2 in
-	*mia1*) update=yes ;;
+	*-nobara*) update=yes ;;
 	*)      update= ;;              # none, or Debian's
 esac
 

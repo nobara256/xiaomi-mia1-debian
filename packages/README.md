@@ -8,12 +8,15 @@ on GitHub as normal Debian packages. All of them are part of the root filesystem
 | `pipewire` | PipeWire 1.6.12 and WirePlumber 0.5.21 | receives LDAC over Bluetooth |
 | `bluez` | BlueZ 5.88 | newer than Debian 13's 5.82 |
 
-They have the same names as Debian's packages, and are updates to them. `mia1` at the end of the version shows that a package
-is ours: `apt list --installed | grep mia1`.
+They have the same names as Debian's packages, and are updates to them. `-nobara` at the end of the version shows that a package
+is ours: `apt list --installed | grep nobara`. Nothing in them is only for the Mi A1: they work on any arm64 board with Debian 13.
 
-`apt` keeps ours as long as Debian has no newer version, which Debian 13 does not get. **Debian's security updates do not
-reach them either**: watch for new versions of both projects. After a change to Debian 14, or with Debian's backports turned on,
-`apt upgrade` can replace ours. To prevent that: `sudo apt-mark hold pipewire bluez`.
+Debian's updates never replace them. The build puts the epoch `9:` in front of the version, as in `9:5.88-1-nobara`, and Debian
+compares that first. It is not in the file name. On the images, `/etc/apt/preferences.d/keep-our-packages` also stops `apt` from
+removing ours for a package that needs Debian's. On another board, copy that file yourself.
+
+> [!WARNING]
+> This also means that **Debian's security updates never reach them**. Watch for new versions of BlueZ and PipeWire.
 
 ## Build
 
@@ -28,13 +31,13 @@ reach them either**: watch for new versions of both projects. After a change to 
 The store is the release `packages` of this repository. It has the latest build of each package (and all releases of the kernel), and the `images`
 workflow takes them from there. A package goes into the store as soon as it is finished.
 
-The second field, `devel`, is for test builds: the number 1 makes version `1.6.12-2mia1~devel1`. Test builds do not go into the
+The second field, `devel`, is for test builds: the number 1 makes version `1.6.12-2-nobara~devel1`. Test builds do not go into the
 store, get them from the run's page.
 
 ## Install on a running board
 
 ```bash
-sudo apt install ./bluez_5.88-1mia1_arm64.deb ./pipewire_1.6.12-1mia1_arm64.deb
+sudo apt install ./bluez_5.88-1-nobara_arm64.deb ./pipewire_1.6.12-1-nobara_arm64.deb
 ```
 
 Bluetooth pairings and changed settings stay. An older version of ours: add `--allow-downgrades`.
@@ -42,6 +45,7 @@ Bluetooth pairings and changed settings stay. An older version of ours: add `--a
 Back to Debian's:
 
 ```bash
+sudo rm -f /etc/apt/preferences.d/keep-our-packages
 sudo apt install --allow-downgrades bluez/trixie
 sudo apt install --allow-downgrades pipewire/trixie pipewire-audio wireplumber
 ```
@@ -72,7 +76,7 @@ If Debian has a package with this name, or with a name in `replaces`, add it to 
 
 | Name | What it is |
 |---|---|
-| `version` | the project's version, `-`, and our own number. Raise that number for every change of ours: `1.6.12-2`. The build adds `mia1` |
+| `version` | the project's version, `-`, and our own number. Raise that number for every change of ours: `1.6.12-2`. The build adds `9:` and `-nobara` |
 | `description` | one line |
 | `sources` | one line for each: name, repository, full commit id |
 | `licenses` | the license files, with the name of the source in front |
@@ -83,8 +87,8 @@ If Debian has a package with this name, or with a name in `replaces`, add it to 
 | `check()` | tests the result (optional). `check_version "$project_version" PROGRAM --version` stops the build if the program has another version than the package |
 
 `NAME`, the name of the directory, is the name of the package. If Debian has the same program, use Debian's name. The file is
-always called `NAME_VERSIONmia1_arm64.deb`, such as `pipewire_1.6.12-1mia1_arm64.deb`, or
-`pipewire_1.6.12-1mia1~devel1_arm64.deb` for a test build. The build stops if that is not what is inside, or if a program in it
+always called `NAME_VERSION-nobara_arm64.deb`, such as `pipewire_1.6.12-1-nobara_arm64.deb`, or
+`pipewire_1.6.12-1-nobara~devel1_arm64.deb` for a test build. The build stops if that is not what is inside, or if a program in it
 is not for arm64.
 
 **`package/`** has shell scripts that Debian runs as root, on the board and also while the root filesystem is built, where no
@@ -94,7 +98,7 @@ their names:
 | Script | When it runs | `$1`, and what to use it for |
 |---|---|---|
 | `preinst` | before the files are unpacked | `install` or `upgrade`. To stop if something is missing |
-| `postinst` | when all files are there | `configure`. To turn on and start services. `$2` is the version from before: empty if there was none, without `mia1` if it was Debian's |
+| `postinst` | when all files are there | `configure`. To turn on and start services. `$2` is the version from before: empty if there was none, without `-nobara` if it was Debian's |
 | `prerm` | before the files are deleted | `remove` or `upgrade`. To stop services |
 | `postrm` | after the files are deleted | `remove`, `upgrade` or `purge`. To clean up what `postinst` made, only with `purge` |
 
@@ -108,4 +112,5 @@ What our packages have, and why:
 Do not undo `systemctl enable` when a package is only removed. The next version, ours or Debian's, would then think that you
 turned the service off, and not start it.
 
-A version between two releases of a project: `1.6.12+git20261229.abc1234-1`. Debian sorts it after 1.6.12 and before 1.6.13.
+A version between two releases of a project: `1.6.12.0+git20261229.abc1234-1`. Debian sorts it after our 1.6.12 and before
+1.6.13. The `.0` is needed for that.

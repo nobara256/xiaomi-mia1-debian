@@ -5,7 +5,7 @@
 
 version=1.6.12-1
 wireplumber_version=0.5.21
-description="Sound server that can receive LDAC, with WirePlumber $wireplumber_version, for the Xiaomi Mi A1"
+description="Sound server that can receive LDAC, with WirePlumber $wireplumber_version"
 
 sources=(
 	"pipewire https://gitlab.freedesktop.org/pipewire/pipewire.git d3069f761fe7d6e54980d55d59de22ce8cdf6bb4"        # 1.6.12
