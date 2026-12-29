@@ -1,0 +1,47 @@
+# Keeps a build of the images workflow that works: it copies the files of that run into a
+# release, "mia1-images-1", "-2" and so on. It builds nothing, so the release is exactly
+# what you tested. Releases stay, but GitHub deletes the files of a run after 90 days.
+#
+# Test the images on the board first, then run this with the number of the run.
+#
+# All the work is done by scripts/release-images.sh.
+
+name: release-images
+run-name: Release the images of run ${{ inputs.images_run }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      images_run:
+        description: "The run of the images workflow that you tested: its number, such as 7"
+        required: true
+
+permissions:
+  contents: write       # to create the release
+  actions: read         # to download the files of the run
+
+# Two runs at the same time could choose the same number.
+concurrency:
+  group: release-images
+
+jobs:
+  release:
+    name: Release the images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IMAGES_RUN: ${{ inputs.images_run }}
+      OUTPUT_DIR: out
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the files of the run
+        run: scripts/release-images.sh download
+      - name: Package them
+        run: scripts/release-images.sh package
+      - name: Create the release
+        run: scripts/release-images.sh release

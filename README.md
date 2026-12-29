@@ -61,6 +61,42 @@ Before the first time, run the workflows `packages`, `kernel` and `lk2nd-bootloa
 store, the release `packages` of this repository, and the images are made from there. For a test kernel, give the number of its
 run in the field `kernel_run`.
 
+### Devel builds and releases
+
+| | Devel | Release |
+|---|---|---|
+| What it is | every run of the workflow `images` | a run that you tested on the board |
+| Name | the run's number, such as 7 | `mia1-images-1`, `mia1-images-2`, ... |
+| Kept | 90 days | until you delete it |
+
+After testing a devel build: **Actions → release-images → Run workflow**, with the number of its run. This copies the same
+files into a release, and builds nothing.
+
+### Your settings, and flashing
+
+The images from GitHub are the same for everybody. They have no SSH key, so you can only log in over USB, and **all radios
+are on**: connect the antennas, or turn them off in the settings. Run this on your computer. It needs no root, only
+[gh](https://cli.github.com), logged in with `gh auth login`:
+
+```bash
+scripts/prepare-images.sh                       # the newest release
+scripts/prepare-images.sh --download release=2  # release 2
+scripts/prepare-images.sh --download devel      # the newest run of the images workflow
+scripts/prepare-images.sh --download devel=7    # run number 7
+```
+
+1. The first time, it creates the file `~/xiaomi-mia1-images/mia1-config`. Fill it in, and run the script again.
+2. It downloads the build into a directory of its own, such as `~/xiaomi-mia1-images/devel-7/`, if it is not there yet.
+3. It makes a copy of the images with your settings, and shows the commands to flash them, with fastboot or over EDL. It never
+   writes to a board itself.
+
+| Variable | What it sets |
+|---|---|
+| `IMAGES_DIR` | another directory than `~/xiaomi-mia1-images`, for `mia1-config` and all builds |
+| `EDL_COMMAND`, `EDL_LOADER` | the `edl` program and Xiaomi's loader, for the commands it shows |
+
+The finished images hold your Wi-Fi password and keys: do not share them.
+
 ## Root filesystem
 
 Minimal Debian 13 "trixie" with NetworkManager, SSH, Bluetooth and sound, without a desktop.
