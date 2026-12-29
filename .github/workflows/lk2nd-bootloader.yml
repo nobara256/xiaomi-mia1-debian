@@ -4,7 +4,7 @@
 #
 # Download "lk2nd-bootloader" has two images for the boot_a or boot_b partition
 # (the normal one, and one that always stops in fastboot), what they were built
-# from, and checksums. Read "Bootloader" in README.md before you flash one. The normal
+# from, and checksums. Read lk2nd/README.md before you flash one. The normal
 # one also goes into the store, where the images workflow gets it.
 #
 # All the work is done by scripts/build-lk2nd-bootloader.sh. The release of lk2nd

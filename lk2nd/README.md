@@ -1,8 +1,15 @@
 # lk2nd
 
 [lk2nd](https://github.com/msm8916-mainline/lk2nd) is the bootloader that starts our kernel. The phone's own bootloader
-starts it from the partition `boot_a`. We build release 23.1 with the patches in `patches/`. How to build and flash it:
-[Bootloader](../README.md#bootloader).
+starts it from the partition `boot_a`. The workflow `lk2nd-bootloader` builds release 23.1 with the patches in `patches/`, in two
+images:
+
+| Image | What it does |
+|---|---|
+| `lk2nd-msm8953-23.1-nobara.img` | starts the kernel named in `/extlinux/extlinux.conf` on `system_a`. This is `boot.img` |
+| `lk2nd-msm8953-23.1-nobara-fastboot.img` | always stops in fastboot, for a board without our `/boot` |
+
+With a display connected, set `LK2ND_STOP_SPLASH=0` in `scripts/build-lk2nd-bootloader.sh`: otherwise lk2nd's menu is not visible.
 
 ## Why we need patches
 
